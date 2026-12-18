@@ -17,10 +17,11 @@ python correlated.py
 python multiple_testing.py
 python estimated_dependence.py > reproduced_results.csv
 python heavy_tails.py > reproduced_heavy_tail_results.csv
+python serial_dependence.py > reproduced_serial_results.csv
 python -m unittest -v
 ```
 
-All 24 regression tests passed locally. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
+All 30 regression tests passed locally. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
 
 ## Experiments
 
@@ -72,15 +73,36 @@ Selected results (21 days, zero Pearson correlation, percent):
 
 At df=3, Studentized simulation calibration retains more marginal power than the other tested methods in this configuration. At rho=.9, Gaussian Max-Z is not consistently anti-conservative; the interaction between correlation and tail behavior matters. The full [heavy_tail_results.csv](heavy_tail_results.csv) contains 60 rows, including the critical value, global and partial-null FWER, per-signal power and Monte Carlo errors. Standard errors are conditional on the realized calibration threshold; they do not capture variability across repeated calibration samples. These findings are simulations, not trading performance.
 
+### 6. Serially dependent daily returns
+
+Use stationary Gaussian AR(1) processes with a shared autoregressive coefficient phi and unit marginal variance. The initial vector is drawn from its stationary Gaussian distribution; subsequent innovations have covariance (1-phi^2) times the equicorrelation matrix. For T observations, the exact variance of sqrt(T) times the sample mean is V_T = 1 + 2 sum_{k=1}^{T-1} (1-k/T) phi^k. Effective sample size for the mean is T/V_T (which may exceed T with negative autocorrelation).
+
+Compare naive known-marginal-variance Bonferroni and Gaussian Max-Z thresholds (ignoring serial correlation), Bartlett-weighted Newey-West estimates with six lags paired with Bonferroni and Gaussian maximum thresholds, an oracle using the exact AR(1) variance and known cross-strategy correlation, and two joint circular block bootstraps. Blocks of 7 or 21 days are resampled synchronously across strategies after centering; the bootstrap computes the maximum of the resampled means divided by the original HAC scale. This is a fixed-scale approximation, not a fully re-studentized bootstrap. Longer blocks reduce the number of effectively resampled blocks.
+
+Each of eight settings uses 20 strategies, 2,000 independent outer trials and 199 resamples per bootstrap method per trial. Cross-correlation is .5, T is 63 or 126 and phi is -.3, 0, .3 or .6. Alternatives shift three daily means by 3/sqrt(T), keeping the standardized naive numerator shift fixed; the oracle-standardized shift consequently decreases as positive autocorrelation rises. The seed is 20261217. Paired null and alternative paths share centered residuals, HAC scales and bootstrap cutoffs.
+
+Selected global-null FWER results (percent, T=126):
+
+| phi | Naive Max-Z | HAC Max | Block 7 | Block 21 | Oracle Max-Z |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| -.3 | .35 | 7.00 | 7.45 | 11.95 | 5.25 |
+| 0 | 5.00 | 7.85 | 8.15 | 12.05 | 5.00 |
+| .3 | 20.95 | 11.55 | 11.80 | 13.80 | 4.65 |
+| .6 | 47.90 | 18.45 | 19.35 | 17.80 | 4.40 |
+
+At phi=.6, 126 observations imply effective sample size of approximately 32. Naive inference substantially over-rejects. The selected finite-sample HAC and fixed-scale bootstrap procedures improve on naive inference in that regime but remain anti-conservative; their higher apparent power cannot be compared fairly against the oracle without accounting for mismatched size. This is a negative result about these implementations and parameter settings, not a universal indictment of HAC or block bootstrap methods. The oracle uses parameters unavailable in practice. The [serial_results.csv](serial_results.csv) reports 56 rows including partial-null FWER, marginal power, effective sample sizes and outer-trial Monte Carlo standard errors. A zero empirical standard error when no rejections occur is not proof that the underlying probability is zero.
+
 ## Limitations and next milestones
 
 - Existing experiments use equicorrelated simulated returns or test statistics, not empirical strategy P&L or estimated full covariance matrices. The heavy-tail experiment uses known unit variance for Z methods and estimated sample variance for Studentized methods.
-- Investigate robustness to heterogeneous correlations, misspecification and stationary AR(1) returns. Heavy-tail calibration currently assumes access to the true return generator.
-- Extend raw-return tests to serially dependent returns, estimated calibration parameters and empirical P&L.
+- Investigate heterogeneous correlations, misspecification and joint heavy-tail/serial-dependence settings. Heavy-tail calibration currently assumes access to the true return generator.
+- Study fully re-studentized block bootstrap, lag/block length sensitivity, estimated AR parameters and empirical P&L. Current serial-dependence experiment fixes cross-strategy correlation at .5 and uses Gaussian innovations.
 - Implement the Deflated Sharpe Ratio and combinatorially symmetric cross-validation for probability of backtest overfitting, evaluating each against its intended statistical target.
 - Conduct chronological holdout experiments on public financial data; record data provenance, sample sizes, uncertainty and transaction costs where applicable.
 
 ## References
+
+- Newey & West (1987), heteroskedasticity and autocorrelation consistent covariance estimation. [Working paper](https://www.nber.org/papers/t0055).
 
 - Bailey & Lopez de Prado (2014), [The Deflated Sharpe Ratio](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2460551).
 - Bailey et al., [The Probability of Backtest Overfitting](https://escholarship.org/uc/item/4w1110bb).
