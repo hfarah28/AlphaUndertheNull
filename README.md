@@ -16,10 +16,11 @@ python baseline.py
 python correlated.py
 python multiple_testing.py
 python estimated_dependence.py > reproduced_results.csv
+python heavy_tails.py > reproduced_heavy_tail_results.csv
 python -m unittest -v
 ```
 
-All 18 regression tests passed locally on 2026-12-17. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
+All 24 regression tests passed locally. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
 
 ## Experiments
 
@@ -53,11 +54,29 @@ Selected results at true correlation 0.90 (percent):
 
 Under this correctly specified model, estimating dependence preserves much of the oracle's power. The CSV also reports correlation-estimator bias via its mean, RMSE, and marginal Monte Carlo standard error for global FWER. Some estimated FWER values exceed 5% slightly; simulation results do not prove finite-sample error control. Error estimates refer to independent evaluation trials, not the correlated signals within each trial.
 
+### 5. Heavy-tailed daily returns
+
+Move from simulated test statistics to simulated daily returns. For each day, draw an equicorrelated Gaussian vector and multiply it by a shared scale sqrt((df-2)/Q), where Q independently follows chi-square(df). For df > 2, each innovation has unit variance; cross-sectional Pearson correlation remains rho. The common scale creates dependence in extremes even at rho = 0. Gaussian innovations are the df = infinity limit. Days remain independent.
+
+The evaluation compares Gaussian Bonferroni and Gaussian Max-Z (known unit variance), Student-t Bonferroni (sample standard deviations and a reference t distribution with days-1 degrees of freedom), and two simulation-calibrated oracle thresholds using the maximum Z and Studentized statistics. The ordinary Student-t reference is exact under Gaussian daily returns, not under arbitrary heavy tails.
+
+Each of 12 configurations uses 50 strategies, 10,000 independent calibration trials and 10,000 evaluation trials, 21 or 63 days, rho = 0 or .9, and df = infinity, 5 or 3. Alternatives shift five daily means by 3/sqrt(days), yielding a standardized Z mean shift of 3. The calibration and evaluation streams are independent; alternative and null evaluation use paired innovations. For m calibration maxima, the cutoff is their ceil((m+1)*(1-alpha))-th order statistic, giving unconditional global-null error control under exchangeability with a future draw (strict exceedance). This is an oracle with access to the correct data-generating process, rather than an estimated market model.
+
+Selected results (21 days, zero Pearson correlation, percent):
+
+| Distribution | Gaussian Max-Z FWER | Calibrated Max-T FWER | Calibrated Max-T power |
+| --- | ---: | ---: | ---: |
+| Gaussian | 5.18 | 4.83 | 33.41 |
+| t(5) | 6.67 | 5.42 | 43.44 |
+| t(3) | 8.16 | 4.52 | 58.23 |
+
+At df=3, Studentized simulation calibration retains more marginal power than the other tested methods in this configuration. At rho=.9, Gaussian Max-Z is not consistently anti-conservative; the interaction between correlation and tail behavior matters. The full [heavy_tail_results.csv](heavy_tail_results.csv) contains 60 rows, including the critical value, global and partial-null FWER, per-signal power and Monte Carlo errors. Standard errors are conditional on the realized calibration threshold; they do not capture variability across repeated calibration samples. These findings are simulations, not trading performance.
+
 ## Limitations and next milestones
 
-- Current statistics assume known unit marginal variance and Gaussian equicorrelation, not empirical strategy P&L or estimated full covariance matrices.
-- Investigate robustness to heterogeneous correlations, misspecification, Student t innovations and stationary AR(1) returns.
-- Validate the baseline using raw returns and estimated variance.
+- Existing experiments use equicorrelated simulated returns or test statistics, not empirical strategy P&L or estimated full covariance matrices. The heavy-tail experiment uses known unit variance for Z methods and estimated sample variance for Studentized methods.
+- Investigate robustness to heterogeneous correlations, misspecification and stationary AR(1) returns. Heavy-tail calibration currently assumes access to the true return generator.
+- Extend raw-return tests to serially dependent returns, estimated calibration parameters and empirical P&L.
 - Implement the Deflated Sharpe Ratio and combinatorially symmetric cross-validation for probability of backtest overfitting, evaluating each against its intended statistical target.
 - Conduct chronological holdout experiments on public financial data; record data provenance, sample sizes, uncertainty and transaction costs where applicable.
 
