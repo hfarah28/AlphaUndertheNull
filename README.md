@@ -19,10 +19,11 @@ python estimated_dependence.py > reproduced_results.csv
 python heavy_tails.py > reproduced_heavy_tail_results.csv
 python serial_dependence.py > reproduced_serial_results.csv
 python deflated_sharpe.py > reproduced_dsr_results.csv
+python backtest_overfitting.py > reproduced_pbo_results.csv
 python -m unittest -v
 ```
 
-All 37 regression tests passed locally. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
+All 44 regression tests passed locally. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
 
 ## Experiments
 
@@ -114,12 +115,30 @@ Under independent trials the average selected annualized Sharpe is 3.59, despite
 
 The full [dsr_results.csv](dsr_results.csv) contains 128 rows. The implementation assumes iid daily returns and does not correct serial dependence; applying its formula to AR(1) returns would require additional treatment.
 
+### 8. Probability of backtest overfitting (PBO)
+
+Replicate Bailey, Borwein, Lopez de Prado and Zhu (2017), section 2. Combinatorially symmetric cross-validation (CSCV) partitions a fixed matrix of candidate returns into an even number S of contiguous, equal-length blocks, enumerates all binomial(S,S/2) training combinations, and uses the complement as the test sample. Both orientations are included. The implementation computes sample Sharpe from within-block sums and squared sums, then ranks the in-sample winner out-of-sample. Rank 1 is worst; ties use average OOS rank and the first IS maximizer. The relative rank is rank/(N+1), the logit is log(rank/(N+1-rank)), and PBO is the share of logits <=0. An exact median tie is counted as overfitting by this convention. Degenerate split variances and nonfinite returns are rejected. These are fixed strategy paths, not models refitted within each partition.
+
+The experiment simulates 500 independent 240-day Gaussian histories per combination of 20 or 100 candidates and cross-strategy correlation 0 or .9 (seed 20261219). Paired scenarios use the same innovations: null (all daily means zero), persistent (two candidates receive mean 3/sqrt(120) throughout), and reversal (those two candidates receive that shift for 120 days and its negative thereafter). Two block counts, 8 and 10, give 70 and 252 splits each. A chronological comparator selects the best first-half strategy and ranks it on the second half. The CSV reports mean PBO, probability of negative OOS sample Sharpe, descriptive annualized IS and OOS Sharpe, shifted-candidate selection frequency (zero by convention under the null), chronological analogues, Monte Carlo standard errors across independent histories, and the 10th, 50th and 90th percentiles of history-level PBO. Overlapping partitions are not treated as independent observations. sqrt(252) annualization is descriptive, particularly in the reversal regime.
+
+Selected findings (100 candidates, 10 blocks; percent):
+
+| Regime | PBO, rho=0 | PBO, rho=.9 | Chronological below-median, rho=0 | Chronological below-median, rho=.9 |
+| --- | ---: | ---: | ---: | ---: |
+| Null | 50.71 | 50.63 | 52.00 | 51.80 |
+| Persistent | 6.71 | 0.00 | 6.20 | 0.00 |
+| Reversal | 53.38 | 64.04 | 93.60 | 100.00 |
+
+Under iid null returns with exchangeable candidates and even N, the selected winner's OOS rank is uniform in expectation, so PBO is approximately 50% even though every strategy lacks true alpha. PBO is not a probability that a selected strategy has zero population Sharpe or that it loses money. For the independent reversal regime, the mean chronological winning annualized Sharpe falls from 5.31 IS to -3.88 OOS, while CSCV mixes regimes across partitions. The two protocols answer different questions; chronological tests remain essential under nonstationarity. These simulations use artificial strong signals and a deterministic midpoint break, not evidence of real trading profitability. A zero observed rate or standard error is not a guarantee of zero probability.
+
+The full [pbo_results.csv](pbo_results.csv) contains 24 rows. Seven new tests verify direct enumeration, complement symmetry, tie orientation, batch consistency, signal ranking and input checks.
+
 ## Limitations and next milestones
 
 - Existing experiments use equicorrelated simulated returns or test statistics, not empirical strategy P&L or estimated full covariance matrices. The heavy-tail experiment uses known unit variance for Z methods and estimated sample variance for Studentized methods.
 - Investigate heterogeneous correlations, misspecification and joint heavy-tail/serial-dependence settings. Heavy-tail calibration currently assumes access to the true return generator.
 - Study fully re-studentized block bootstrap, lag/block length sensitivity, estimated AR parameters and empirical P&L. Current serial-dependence experiment fixes cross-strategy correlation at .5 and uses Gaussian innovations.
-- Implement combinatorially symmetric cross-validation for probability of backtest overfitting, evaluating it against its own out-of-sample ranking target. Extend DSR to dependent observations and alternative effective-trial estimators.
+- Extend DSR to dependent observations and alternative effective-trial estimators; investigate CSCV under serial dependence and heterogeneous regime shifts. Fixed-path CSCV does not replace walk-forward model fitting or an untouched chronological holdout.
 - Conduct chronological holdout experiments on public financial data; record data provenance, sample sizes, uncertainty and transaction costs where applicable.
 
 ## References
@@ -127,4 +146,4 @@ The full [dsr_results.csv](dsr_results.csv) contains 128 rows. The implementatio
 - Newey & West (1987), heteroskedasticity and autocorrelation consistent covariance estimation. [Working paper](https://www.nber.org/papers/t0055).
 
 - Bailey & Lopez de Prado (2014), [The Deflated Sharpe Ratio](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2460551) ([author's paper, equations 1-2 and appendix 3](https://www.davidhbailey.com/dhbpapers/deflated-sharpe.pdf)).
-- Bailey et al., [The Probability of Backtest Overfitting](https://escholarship.org/uc/item/4w1110bb).
+- Bailey et al., [The Probability of Backtest Overfitting](https://scholarworks.wmich.edu/math_pubs/42/) (2017), DOI 10.21314/JCF.2016.322.
