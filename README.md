@@ -18,10 +18,11 @@ python multiple_testing.py
 python estimated_dependence.py > reproduced_results.csv
 python heavy_tails.py > reproduced_heavy_tail_results.csv
 python serial_dependence.py > reproduced_serial_results.csv
+python deflated_sharpe.py > reproduced_dsr_results.csv
 python -m unittest -v
 ```
 
-All 30 regression tests passed locally. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
+All 37 regression tests passed locally. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
 
 ## Experiments
 
@@ -92,17 +93,38 @@ Selected global-null FWER results (percent, T=126):
 
 At phi=.6, 126 observations imply effective sample size of approximately 32. Naive inference substantially over-rejects. The selected finite-sample HAC and fixed-scale bootstrap procedures improve on naive inference in that regime but remain anti-conservative; their higher apparent power cannot be compared fairly against the oracle without accounting for mismatched size. This is a negative result about these implementations and parameter settings, not a universal indictment of HAC or block bootstrap methods. The oracle uses parameters unavailable in practice. The [serial_results.csv](serial_results.csv) reports 56 rows including partial-null FWER, marginal power, effective sample sizes and outer-trial Monte Carlo standard errors. A zero empirical standard error when no rejections occur is not proof that the underlying probability is zero.
 
+### 7. Deflated Sharpe Ratio (DSR)
+
+Replicate Bailey and Lopez de Prado (2014), equations 1 and 2 and appendix 3. For the selected strategy, compute the sample mean divided by sample standard deviation, skewness and Pearson kurtosis from centered standardized returns. All inference uses per-observation Sharpe ratios; sqrt(252) annualization is reported only as a descriptive diagnostic under independent daily returns. The probabilistic Sharpe ratio (PSR) uses the normal CDF of (SR - benchmark)*sqrt(T-1)/sqrt(1-skew*SR+(kurtosis-1)*SR^2/4).
+
+DSR sets the benchmark to the across-candidate sample standard deviation of Sharpe estimates times the expected maximum of independent standard normal draws, using the paper's Euler-Mascheroni weighted normal quantile approximation. At N=1 use the exact expectation zero; for fractional N between 1 and 2 interpolate linearly. The latter is an explicit numerical extension, not part of the paper's large-N approximation. Compare full candidate count M with the heuristic effective count rho_hat+(1-rho_hat)*M; rho_hat is the clipped mean off-diagonal Pearson correlation of the daily return sample. DSR scores are approximate confidence measures against the expected-maximum benchmark, not posterior probabilities or exact FWER-adjusted p-values.
+
+The experiment selects the highest observed Sharpe from 20 or 100 strategies, using 63 or 126 iid daily observations, Gaussian or standardized shared-scale t(5) innovations, and Pearson correlation 0 or .9. Each of 16 settings uses 3,000 independent calibration and 3,000 evaluation paths (seed 20261218). Paired sparse alternatives add mean 3/sqrt(T) to two candidates. The oracle threshold is an independently calibrated 95th-percentile order statistic of the maximum sample Sharpe under the known global-null generator. Report acceptance of the winner, false acceptance (winner is null), and true acceptance (winner is one of the shifted strategies); the latter is not per-signal power. The PSR and DSR decision rule is score >= .95.
+
+Selected global-null results (100 candidates, 126 Gaussian observations, percent):
+
+| Method | rho = 0 | rho = .9 |
+| --- | ---: | ---: |
+| PSR | 99.17 | 18.37 |
+| DSR, all trials | .07 | 4.23 |
+| DSR, effective trials | .07 | 7.70 |
+| Oracle maximum Sharpe | 4.93 | 5.40 |
+
+Under independent trials the average selected annualized Sharpe is 3.59, despite every true Sharpe being zero. In the paired alternative, correct winner acceptance is 13.00% for full-count DSR and 60.43% for the oracle at rho=0. With rho=.9 the effective-count correction improves correct acceptance over full-count DSR (74.17% vs 57.03%) but increases null acceptance beyond 5%. This illustrates the differences between expected-maximum deflation and quantile calibration; it does not establish a universal ranking. The across-candidate variance is estimated within each search, and common correlation can reduce observed cross-sectional dispersion. Results depend on these implementation choices. The oracle is idealized and its reported Monte Carlo errors are conditional on the realized calibration sample.
+
+The full [dsr_results.csv](dsr_results.csv) contains 128 rows. The implementation assumes iid daily returns and does not correct serial dependence; applying its formula to AR(1) returns would require additional treatment.
+
 ## Limitations and next milestones
 
 - Existing experiments use equicorrelated simulated returns or test statistics, not empirical strategy P&L or estimated full covariance matrices. The heavy-tail experiment uses known unit variance for Z methods and estimated sample variance for Studentized methods.
 - Investigate heterogeneous correlations, misspecification and joint heavy-tail/serial-dependence settings. Heavy-tail calibration currently assumes access to the true return generator.
 - Study fully re-studentized block bootstrap, lag/block length sensitivity, estimated AR parameters and empirical P&L. Current serial-dependence experiment fixes cross-strategy correlation at .5 and uses Gaussian innovations.
-- Implement the Deflated Sharpe Ratio and combinatorially symmetric cross-validation for probability of backtest overfitting, evaluating each against its intended statistical target.
+- Implement combinatorially symmetric cross-validation for probability of backtest overfitting, evaluating it against its own out-of-sample ranking target. Extend DSR to dependent observations and alternative effective-trial estimators.
 - Conduct chronological holdout experiments on public financial data; record data provenance, sample sizes, uncertainty and transaction costs where applicable.
 
 ## References
 
 - Newey & West (1987), heteroskedasticity and autocorrelation consistent covariance estimation. [Working paper](https://www.nber.org/papers/t0055).
 
-- Bailey & Lopez de Prado (2014), [The Deflated Sharpe Ratio](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2460551).
+- Bailey & Lopez de Prado (2014), [The Deflated Sharpe Ratio](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2460551) ([author's paper, equations 1-2 and appendix 3](https://www.davidhbailey.com/dhbpapers/deflated-sharpe.pdf)).
 - Bailey et al., [The Probability of Backtest Overfitting](https://escholarship.org/uc/item/4w1110bb).
