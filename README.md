@@ -20,10 +20,11 @@ python heavy_tails.py > reproduced_heavy_tail_results.csv
 python serial_dependence.py > reproduced_serial_results.csv
 python deflated_sharpe.py > reproduced_dsr_results.csv
 python backtest_overfitting.py > reproduced_pbo_results.csv
+python studentized_bootstrap.py --output bootstrap_smoke
 python -m unittest -v
 ```
 
-All 44 regression tests passed locally. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
+All 51 regression tests passed locally. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
 
 ## Experiments
 
@@ -133,11 +134,27 @@ Under iid null returns with exchangeable candidates and even N, the selected win
 
 The full [pbo_results.csv](pbo_results.csv) contains 24 rows. Seven new tests verify direct enumeration, complement symmetry, tie orientation, batch consistency, signal ranking and input checks.
 
+### 9. Re-studentized bootstrap calibration (preliminary)
+
+The next research checkpoint compares the original fixed-HAC-scale circular block bootstrap with a fully re-studentized version. Both methods use the same centered return paths, shared circular time indices and six Bartlett HAC lags. In the latter, the HAC scale is recalculated for each resampled path. A zero-padded rolling-sum identity computes the Bartlett variance; regression tests compare it against the direct lag formula and the existing fixed-scale cutoff, including wraparound. Degenerate HAC scales raise an error instead of silently substituting a tiny denominator.
+
+The prespecified design crosses Gaussian and standardized common-scale t(5) innovations, AR coefficients 0 and .3, and uniform correlation .5 versus four groups of five strategies with within-group correlation .7 and between-group correlation .1. Generate 252 observations for 20 strategies after 500 burn-in steps. A paired alternative shifts three candidate daily means by 2/sqrt(252). Compare fixed-scale and re-studentized maxima with HAC Bonferroni and independently simulated null HAC maximum-statistic calibration. The primary block length is 7; 21 is sensitivity. Report global and partial-null FWER, any-true-signal detection, per-signal power, Wilson intervals for binary metrics and outer-path power standard error. The paired percentile interval resamples matched outer paths within each cell to estimate change in average absolute FWER deviation from 5%; it is exploratory, particularly near the nonsmooth absolute-error boundary.
+
+**Preliminary smoke test only:** seed 20261221, 100 independent paths per cell, 99 bootstrap draws per method and path (shared between fixed/re-studentized), and 2,000 independent oracle calibration paths per cell. For seven-day blocks, the average absolute error is reduced by 2.00 percentage points (exploratory paired percentile interval -3.13 to -0.25 pp). In both clustered autocorrelated cells the re-studentized FWER remains 10%. The procedure is not yet validated for empirical inference. The observed improvement is accompanied by lower power. See [summary](bootstrap_smoke_summary.csv) and [run metadata](bootstrap_smoke_metadata.json).
+
+Full confirmatory simulation protocol: 2,000 paths and 999 bootstrap draws per setting, with 10,000 independent oracle calibration paths. Run separately:
+
+```sh
+python studentized_bootstrap.py --full --output bootstrap_full
+```
+
+The full experiment is implemented but has not been run. Do not treat smoke-test intervals as confirmation; retain the fixed primary comparison and configuration before completing the full run and flag any cell with FWER above 7%. The oracle uses knowledge of the simulated data generator. Empirical strategy inference remains exploratory until calibration is established.
+
 ## Limitations and next milestones
 
 - Existing experiments use equicorrelated simulated returns or test statistics, not empirical strategy P&L or estimated full covariance matrices. The heavy-tail experiment uses known unit variance for Z methods and estimated sample variance for Studentized methods.
 - Investigate heterogeneous correlations, misspecification and joint heavy-tail/serial-dependence settings. Heavy-tail calibration currently assumes access to the true return generator.
-- Study fully re-studentized block bootstrap, lag/block length sensitivity, estimated AR parameters and empirical P&L. Current serial-dependence experiment fixes cross-strategy correlation at .5 and uses Gaussian innovations.
+- Complete the full paired re-studentization simulation and assess size/power before proceeding to empirical P&L. Investigate lag/block-length sensitivity and estimated AR parameters. Current serial-dependence experiment fixes cross-strategy correlation at .5 and uses Gaussian innovations.
 - Extend DSR to dependent observations and alternative effective-trial estimators; investigate CSCV under serial dependence and heterogeneous regime shifts. Fixed-path CSCV does not replace walk-forward model fitting or an untouched chronological holdout.
 - Conduct chronological holdout experiments on public financial data; record data provenance, sample sizes, uncertainty and transaction costs where applicable.
 
