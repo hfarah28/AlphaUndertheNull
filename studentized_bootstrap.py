@@ -106,43 +106,59 @@ def paired_interval(cells, seed, draws=5000):
     return [point/len(cells), *np.quantile(deltas/len(cells), [.025, .975])]
 
 
-def run(reps, boot, calibration, seed, out):
-    settings = [(df, phi, structure) for df in (math.inf, 5)
-                for phi in (0., .3) for structure in ("uniform", "clustered")]
-    rows, cells = [], {7: [], 21: []}
-    start_clock = perf_counter()
-    for (df, phi, structure), stream in zip(settings, np.random.SeedSequence(seed).spawn(8)):
-        cal_seed, data_seed, draw_seed = stream.spawn(3)
-        cal_rng, rng, brng = map(np.random.default_rng, (cal_seed, data_seed, draw_seed))
-        maxima = []
-        for i in range(0, calibration, 32):
-            x = simulate(cal_rng, min(32, calibration-i), phi, structure, df)
-            maxima.extend((np.sqrt(252)*x.mean(axis=1)/hac_scale(x)).max(axis=1))
-        oracle = calibrated_cutoff(maxima)
-        methods = ("fixed", "studentized", "hac_bonferroni", "oracle")
-        cell = {(b, m): [] for b in (7, 21) for m in methods}
-        for start in range(0, reps, 16):
-            paths = simulate(rng, min(16, reps-start), phi, structure, df)
-            for path in paths:
-                num = np.sqrt(252)*path.mean(axis=0)
-                scale = hac_scale(path)
-                for block in (7, 21):
-                    starts = brng.integers(0, 252, (boot, 252//block))
-                    fixed, studentized = paired_maxima(path, starts, block)
-                    cutoffs = (calibrated_cutoff(fixed), calibrated_cutoff(studentized),
-                               norm.isf(.05/20), oracle)
-                    for name, cutoff in zip(methods, cutoffs):
-                        cell[block, name].append(metrics(num, scale, cutoff))
-        for block in (7, 21):
-            cells[block].append(np.column_stack([np.array(cell[block, m])[:, 0]
-                                                 for m in ("fixed", "studentized")]))
-            for name in methods:
-                a = np.array(cell[block, name])
+SETTINGS = tuple((df, phi, structure) for df in (math.inf, 5)
+                 for phi in (0., .3) for structure in ("uniform", "clustered"))
+BLOCKS = (7, 21)
+METHODS = ("fixed", "studentized", "hac_bonferroni", "oracle")
+
+
+def run_cell(index, reps, boot, calibration, seed):
+    """One independent cell; preserve the original seed streams and loop order."""
+    df, phi, structure = SETTINGS[index]
+    stream = np.random.SeedSequence(seed).spawn(len(SETTINGS))[index]
+    cal_seed, data_seed, draw_seed = stream.spawn(3)
+    cal_rng, rng, brng = map(np.random.default_rng, (cal_seed, data_seed, draw_seed))
+    maxima = []
+    for i in range(0, calibration, 32):
+        x = simulate(cal_rng, min(32, calibration-i), phi, structure, df)
+        maxima.extend((np.sqrt(252)*x.mean(axis=1)/hac_scale(x)).max(axis=1))
+    oracle = calibrated_cutoff(maxima)
+    outcomes = np.empty((len(BLOCKS), len(METHODS), reps, 4))
+    bonferroni = norm.isf(.05/20)
+    for start in range(0, reps, 16):
+        paths = simulate(rng, min(16, reps-start), phi, structure, df)
+        for offset, path in enumerate(paths):
+            num = np.sqrt(252)*path.mean(axis=0)
+            scale = hac_scale(path)
+            for bi, block in enumerate(BLOCKS):
+                starts = brng.integers(0, 252, (boot, 252//block))
+                fixed, studentized = paired_maxima(path, starts, block)
+                cutoffs = (calibrated_cutoff(fixed), calibrated_cutoff(studentized),
+                           bonferroni, oracle)
+                for mi, cutoff in enumerate(cutoffs):
+                    outcomes[bi, mi, start+offset] = metrics(num, scale, cutoff)
+    return outcomes
+
+
+def write_summary(outcomes, reps, boot, calibration, seed, out, runtime):
+    """Aggregate complete cells in canonical order; retain matched outer paths."""
+    if len(outcomes) != len(SETTINGS):
+        raise ValueError("All eight cells are required")
+    rows, cells = [], {block: [] for block in BLOCKS}
+    for (df, phi, structure), cell in zip(SETTINGS, outcomes):
+        if cell.shape != (len(BLOCKS), len(METHODS), reps, 4):
+            raise ValueError("Unexpected cell dimensions")
+        if not np.isfinite(cell).all() or np.any((cell < 0) | (cell > 1)):
+            raise ValueError("Invalid cell outcomes")
+        for bi, block in enumerate(BLOCKS):
+            cells[block].append(np.column_stack([cell[bi, mi, :, 0]
+                                                 for mi in (0, 1)]))
+            for mi, name in enumerate(METHODS):
+                a = cell[bi, mi]
                 means = a.mean(axis=0)
                 rows.append([df, phi, structure, block, name, reps, boot, *means,
                              *wilson(a[:, 0].sum(), reps), *wilson(a[:, 1].sum(), reps),
                              *wilson(a[:, 2].sum(), reps), a[:, 3].std(ddof=1)/np.sqrt(reps)])
-        print(f"Finished {df}, {phi}, {structure}", flush=True)
     out.mkdir(parents=True, exist_ok=True)
     with (out/"summary.csv").open("w") as f:
         w = csv.writer(f)
@@ -150,8 +166,18 @@ def run(reps, boot, calibration, seed, out):
         w.writerows(rows)
     result = {"seed": seed, "reps": reps, "boot": boot, "oracle_calibration": calibration,
               "paired_error_change": {str(b): paired_interval(cells[b], seed+b) for b in cells},
-              "runtime_seconds": perf_counter()-start_clock}
+              "runtime_seconds": runtime}
     (out/"metadata.json").write_text(json.dumps(result, indent=2)+"\n")
+
+
+def run(reps, boot, calibration, seed, out):
+    start_clock = perf_counter()
+    outcomes = []
+    for index, setting in enumerate(SETTINGS):
+        outcomes.append(run_cell(index, reps, boot, calibration, seed))
+        print(f"Finished {setting}", flush=True)
+    write_summary(outcomes, reps, boot, calibration, seed, out,
+                  perf_counter()-start_clock)
 
 
 if __name__ == "__main__":
@@ -161,3 +187,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     run(2000 if args.full else 100, 999 if args.full else 99,
         10000 if args.full else 2000, 20261221, args.output)
+
