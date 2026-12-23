@@ -1,0 +1,51 @@
+{
+  "seed": 20261221,
+  "reps": 2000,
+  "boot": 999,
+  "oracle_calibration": 10000,
+  "paired_error_change": {
+    "7": [
+      -0.028250000000000004,
+      -0.0301875,
+      -0.023375
+    ],
+    "21": [
+      -0.0321875,
+      -0.0345625,
+      -0.028375
+    ]
+  },
+  "runtime_seconds": 2734.216436795,
+  "runtime_definition": "sum of cell elapsed times (not parallel wall time)",
+  "cell_elapsed_seconds": [
+    408.84456578699996,
+    296.28885180599997,
+    392.34319446300003,
+    233.612094375,
+    314.685648571,
+    430.652246073,
+    303.346569681,
+    354.44326603900004
+  ],
+  "protocol": {
+    "config": [
+      2000,
+      999,
+      10000,
+      20261221
+    ],
+    "shape": [
+      2,
+      4,
+      2000,
+      4
+    ],
+    "source": {
+      "studentized_bootstrap.py": "62a222021e2fa88068a66e9ba5ceba58ecd94f23b50a2ef6f3921e290d3cedd9",
+      "heavy_tails.py": "6b77bf129853a39e76d5b091bf16936519b61af26227a18fe1e78a5e72a0ac15",
+      "confirmatory_runner.py": "b4934282438f5eeb20021877c0572421718b20e18b99c1ee8656ed4ac1ea1214"
+    },
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  }
+}
