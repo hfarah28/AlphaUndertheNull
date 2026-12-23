@@ -24,7 +24,7 @@ python studentized_bootstrap.py --output bootstrap_smoke
 python -m unittest -v
 ```
 
-All 51 regression tests passed locally. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
+All 56 regression tests passed locally. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
 
 ## Experiments
 
@@ -148,7 +148,16 @@ Full confirmatory simulation protocol: 2,000 paths and 999 bootstrap draws per s
 python studentized_bootstrap.py --full --output bootstrap_full
 ```
 
-The full experiment is implemented but has not been run. Do not treat smoke-test intervals as confirmation; retain the fixed primary comparison and configuration before completing the full run and flag any cell with FWER above 7%. The oracle uses knowledge of the simulated data generator. Empirical strategy inference remains exploratory until calibration is established.
+The full experiment is now executable as eight independent deterministic cells. Run all cells locally with restart at completed-cell boundaries, or run an individual cell by index and aggregate once all eight shards exist:
+
+```sh
+python confirmatory_runner.py --output bootstrap_full --all
+# Alternatively, repeat for each index 0 through 7:
+python confirmatory_runner.py --output bootstrap_full --cell 0
+python confirmatory_runner.py --output bootstrap_full --aggregate
+```
+
+The [GitHub Actions workflow](.github/workflows/bootstrap-confirmatory.yml) runs the eight full cells in parallel and uploads paired path-level outcomes, summary CSV and metadata as workflow artifacts. Shards carry the fixed configuration, source SHA-256 fingerprints, NumPy/SciPy versions, cell index and runtime. Aggregation rejects missing, incompatible or malformed shards; the reported runtime is summed per-cell elapsed time, not parallel wall time. A smaller eight-cell regression comparison against the original implementation produced byte-identical summary CSVs and identical paired error intervals. The first full workflow run has been queued; no confirmatory numerical results have been verified yet. Do not treat smoke-test intervals as confirmation; retain the fixed primary comparison and configuration before completing the full run and flag any cell with FWER above 7%. The oracle uses knowledge of the simulated data generator. Empirical strategy inference remains exploratory until calibration is established.
 
 ## Limitations and next milestones
 
