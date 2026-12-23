@@ -134,7 +134,7 @@ Under iid null returns with exchangeable candidates and even N, the selected win
 
 The full [pbo_results.csv](pbo_results.csv) contains 24 rows. Seven new tests verify direct enumeration, complement symmetry, tie orientation, batch consistency, signal ranking and input checks.
 
-### 9. Re-studentized bootstrap calibration (preliminary)
+### 9. Re-studentized bootstrap calibration
 
 The next research checkpoint compares the original fixed-HAC-scale circular block bootstrap with a fully re-studentized version. Both methods use the same centered return paths, shared circular time indices and six Bartlett HAC lags. In the latter, the HAC scale is recalculated for each resampled path. A zero-padded rolling-sum identity computes the Bartlett variance; regression tests compare it against the direct lag formula and the existing fixed-scale cutoff, including wraparound. Degenerate HAC scales raise an error instead of silently substituting a tiny denominator.
 
@@ -157,13 +157,43 @@ python confirmatory_runner.py --output bootstrap_full --cell 0
 python confirmatory_runner.py --output bootstrap_full --aggregate
 ```
 
-The [GitHub Actions workflow](.github/workflows/bootstrap-confirmatory.yml) runs the eight full cells in parallel and uploads paired path-level outcomes, summary CSV and metadata as workflow artifacts. Shards carry the fixed configuration, source SHA-256 fingerprints, NumPy/SciPy versions, cell index and runtime. Aggregation rejects missing, incompatible or malformed shards; the reported runtime is summed per-cell elapsed time, not parallel wall time. A smaller eight-cell regression comparison against the original implementation produced byte-identical summary CSVs and identical paired error intervals. The first full workflow run has been queued; no confirmatory numerical results have been verified yet. Do not treat smoke-test intervals as confirmation; retain the fixed primary comparison and configuration before completing the full run and flag any cell with FWER above 7%. The oracle uses knowledge of the simulated data generator. Empirical strategy inference remains exploratory until calibration is established.
+The [GitHub Actions workflow](.github/workflows/bootstrap-confirmatory.yml) runs the eight full cells in parallel and uploads paired path-level outcomes, summary CSV and metadata as workflow artifacts. Shards carry the fixed configuration, source SHA-256 fingerprints, NumPy/SciPy versions, cell index and runtime. Aggregation rejects missing, incompatible or malformed shards; the reported runtime is summed per-cell elapsed time, not parallel wall time. A smaller eight-cell regression comparison against the original implementation produced byte-identical summary CSVs and identical paired error intervals. **Full confirmatory results (23 December 2026).** All eight simulation cells and the aggregation job completed successfully in [workflow run 51235321746](https://github.com/hfarah28/AlphaUndertheNull/actions/runs/51235321746), using source commit `a7934ed3e1e8cb772587e7d35d978ce1e5f5ff0b`. Independently re-aggregated all eight archived shards with the pinned source and NumPy/SciPy versions; both output files matched the workflow artifact byte for byte. The archive SHA-256 was `5a6e470567c4a6de93b4a248468709f1cbd8cf719ef500df4be040241161be51`. Summed cell runtime was 2,734.22 seconds (not parallel wall time). The original seed and parameters were unchanged; the smoke and full experiments are not independent replications.
+
+Primary seven-day block results: global-null FWER (%) across the eight fixed configurations.
+
+| Innovations | AR coefficient | Dependence | Fixed | Re-studentized | HAC Bonferroni | Oracle |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Gaussian | 0 | Uniform | 7.65 | 5.90 | 5.55 | 5.40 |
+| Gaussian | 0 | Clustered | 8.40 | 5.85 | 6.10 | 5.90 |
+| Gaussian | .3 | Uniform | 8.90 | 5.15 | 6.40 | 4.45 |
+| Gaussian | .3 | Clustered | 10.00 | 5.95 | 7.80 | 5.45 |
+| t(5) | 0 | Uniform | 6.70 | 5.65 | 4.90 | 4.95 |
+| t(5) | 0 | Clustered | 6.40 | 4.95 | 4.80 | 4.45 |
+| t(5) | .3 | Uniform | 9.70 | 5.80 | 7.00 | 5.20 |
+| t(5) | .3 | Clustered | 9.35 | 5.15 | 7.20 | 4.95 |
+
+Equal-weight averages over configurations and prespecified size criterion:
+
+| Block | Mean absolute error, fixed (pp) | Mean absolute error, re-studentized (pp) | Paired difference, 95% percentile interval (pp) | Fixed / re-studentized cells >7% |
+| ---: | ---: | ---: | --- | --- |
+| 7 (primary) | 3.3875 | 0.5625 | -2.825 [-3.019, -2.338] | 6 / 0 |
+| 21 (sensitivity) | 4.2125 | 0.99375 | -3.219 [-3.456, -2.838] | 8 / 0 |
+
+Both comparisons satisfy the planned criterion (upper paired interval endpoint below zero); no re-studentized cell exceeds 7% by point estimate. The relative reduction in mean absolute calibration error is 83.4% for seven-day blocks. Seven-day average per-signal power is 22.19% fixed versus 17.47% re-studentized, compared with 16.68% for the oracle; the latter has access to the known generator. The largest re-studentized partial-null FWER point estimate is 5.50% for seven-day blocks. Apparent power advantages of oversized tests are not necessarily genuine improvements. These finite-sample findings do not demonstrate exact 5% control, uniform validity, or optimal power: individual Wilson intervals may cross the 7% threshold, the paired percentile interval is approximate near the nonsmooth absolute-error target, and empirical market returns need not match these eight generators. Compare the 21-day result as sensitivity rather than selecting block length by observed results.
+
+Permanent evidence: [full summary](bootstrap_full_summary.csv), [run metadata](bootstrap_full_metadata.json), and [paired rejection indicators](bootstrap_full_paired.csv). The latter contains exact ordered 2,000-bit global-null indicator vectors for both methods within each cell/block, packed big-endian and represented as hex. Reproduce the archived FWER estimates and the two paired intervals without repeating the expensive simulation:
+
+```sh
+python bootstrap_audit.py
+```
+
+The audit uses the archived ordered binary indicators; power and the other outcomes are recorded in the original summary and can be regenerated by rerunning the full simulation. The temporary workflow archive contains all four path-level metrics. The next empirical milestone should keep seven days as primary, 21 as sensitivity, and describe market-data inference as conditional/exploratory given simulation limitations.
 
 ## Limitations and next milestones
 
-- Existing experiments use equicorrelated simulated returns or test statistics, not empirical strategy P&L or estimated full covariance matrices. The heavy-tail experiment uses known unit variance for Z methods and estimated sample variance for Studentized methods.
+- Existing experiments use simulated returns or test statistics with equicorrelated or clustered dependence, not empirical strategy P&L or estimated full covariance matrices. The heavy-tail experiment uses known unit variance for Z methods and estimated sample variance for Studentized methods.
 - Investigate heterogeneous correlations, misspecification and joint heavy-tail/serial-dependence settings. Heavy-tail calibration currently assumes access to the true return generator.
-- Complete the full paired re-studentization simulation and assess size/power before proceeding to empirical P&L. Investigate lag/block-length sensitivity and estimated AR parameters. Current serial-dependence experiment fixes cross-strategy correlation at .5 and uses Gaussian innovations.
+- The full paired re-studentization simulation is complete; proceed to a prespecified chronological industry-momentum study, with continued lag/block-length and estimated-dependence sensitivity analysis. Current serial-dependence experiment fixes cross-strategy correlation at .5 and uses Gaussian innovations.
 - Extend DSR to dependent observations and alternative effective-trial estimators; investigate CSCV under serial dependence and heterogeneous regime shifts. Fixed-path CSCV does not replace walk-forward model fitting or an untouched chronological holdout.
 - Conduct chronological holdout experiments on public financial data; record data provenance, sample sizes, uncertainty and transaction costs where applicable.
 
