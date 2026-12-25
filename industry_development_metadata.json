@@ -1,0 +1,34 @@
+{
+  "source": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/10_Industry_Portfolios_daily_CSV.zip",
+  "archive_sha256": "2726b844b8097e5622b53c6701987509f729e4ce6d74230bb0c4f62e74c00231",
+  "member": "10_Industry_Portfolios_Daily.csv",
+  "source_header": "This file was created using the 202610 CRSP database.",
+  "first_loaded": "1988-01-04",
+  "last_loaded": "2004-12-31",
+  "loaded_sessions": 4289,
+  "columns": [
+    "NoDur",
+    "Durbl",
+    "Manuf",
+    "Enrgy",
+    "HiTec",
+    "Telcm",
+    "Shops",
+    "Hlth",
+    "Utils",
+    "Other"
+  ],
+  "retrieved_date": "2026-12-24",
+  "analysis": "development only",
+  "evaluation_start": "1990-01-01",
+  "evaluation_end": "2004-12-31",
+  "rules": 20,
+  "cost_bps": [
+    10,
+    0,
+    5,
+    25
+  ],
+  "numpy": "2.3.5",
+  "raw_data_redistributed": false
+}
