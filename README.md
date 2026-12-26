@@ -215,6 +215,36 @@ python -m unittest -v test_industry_momentum
 
 Compare the archive checksum against the recorded vintage before interpreting differences; the library reconstructs historical returns as its source data change. The next step is chronological annual selection in 2005–2015, joint search-adjusted discovery inference, and then the separately reserved 2016–2025 evaluation. The development table is not a recommendation to trade.
 
+### 11. Walk-forward validation and search-adjusted discovery
+
+The archive checksum matches the frozen October 2026 CRSP vintage. The discovery script parses returns only through 2015-12-31. Within the 1990–2015 discovery sample (6,553 sessions), run each of the 20 fixed rules continuously from the start of 1990. At each January from 2005 to 2015, select the highest six-lag Bartlett HAC t-statistic on fixed-path net active returns through the previous December, with ties by rule ID. Annual validation is a separately funded portfolio: both the switching portfolio and benchmark begin in cash on the first 2005 close (including entry costs) and carry their positions thereafter. Monthly target schedules are combined by year and passed through the actual drift-aware execution engine; no returns are spliced. Cost sensitivities retain primary 10-bps choices rather than reselecting.
+
+All 11 selections were L252_S00_K5 (252 sessions, zero skip, top five). The chronological 2005–2015 results at 10 bps were +2.0792% annualized arithmetic active mean, 4.8688% annual tracking error, 0.4270 information ratio and 1.2807 relative wealth over 2,769 sessions. Annual selection stability is descriptive, not proof of robustness. Cost sensitivity (same choices):
+
+| Cost (bps per unit L1 turnover) | Annualized active mean (%) | Relative wealth |
+| ---: | ---: | ---: |
+| 0 | 2.37 | 1.3222 |
+| 5 | 2.22 | 1.3013 |
+| 10 (primary) | 2.08 | 1.2807 |
+| 25 | 1.64 | 1.2208 |
+
+The primary discovery test jointly resamples all 20 centered active-return columns using shared circular blocks. Each draw recalculates its own six-lag Bartlett HAC scale, and the block sequence is truncated to 6,553 observations. Use 9,999 draws per block length (7 primary, 21 sensitivity), fixed seed 20261224 with two child streams. One-sided max-T p-values count bootstrap maxima at least as large as the observed statistic, with plus-one correction. The rule with highest observed HAC t-statistic is frozen, irrespective of significance.
+
+| Frozen winner | Annual active mean | HAC t | Unadjusted normal p | Adjusted p (7 days) | Adjusted p (21 days) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| L252_S00_K5 | 2.1580% | 2.1419 | .0161 | .1103 | .1078 |
+
+**The prespecified discovery criterion fails.** Only one of 20 rules has an unadjusted normal p-value below .05; none meets the .05 search-adjusted threshold under either block length. This illustrates selection bias in empirical data rather than merely synthetic null simulations. Nonrejection does not prove zero population excess return. The correction is exploratory: the simulated calibration used different sample lengths and return generators, and historical data are revised. The combined primary research success criterion cannot be met regardless of the eventual reserved-period result; evaluate the frozen rule anyway to document external validity, without altering the threshold or selecting another candidate.
+
+[All annual validation and sensitivity results](industry_walk_forward.csv), [all discovery results](industry_discovery_summary.csv), and [frozen winner and run parameters](industry_discovery_metadata.json) are committed. Six new discovery tests and eight existing empirical tests passed. Additionally, all 21 fixed paths (including benchmark) match exactly through 2004 when computed on the truncated development panel versus the longer discovery panel, including gross/net returns, weights and turnover. No return observations from 2016–2025 were parsed for this analysis.
+
+```sh
+python industry_discovery.py 10_Industry_Portfolios_daily_CSV.zip --output discovery
+python -m unittest -v test_industry_momentum test_industry_discovery
+```
+
+The reserved-period evaluation remains separate. No investment or factor-adjusted alpha claim is made.
+
 ## Limitations and next milestones
 
 - Simulation experiments use equicorrelated or clustered dependence. The initial empirical study uses historical industry research portfolio returns, not realized live strategy P&L. The heavy-tail experiment uses known unit variance for Z methods and estimated sample variance for Studentized methods.
