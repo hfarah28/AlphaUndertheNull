@@ -1,0 +1,38 @@
+{
+  "source": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/10_Industry_Portfolios_daily_CSV.zip",
+  "archive_sha256": "2726b844b8097e5622b53c6701987509f729e4ce6d74230bb0c4f62e74c00231",
+  "member": "10_Industry_Portfolios_Daily.csv",
+  "source_header": "This file was created using the 202610 CRSP database.",
+  "first_loaded": "1988-01-04",
+  "last_loaded": "2015-12-31",
+  "loaded_sessions": 7058,
+  "columns": [
+    "NoDur",
+    "Durbl",
+    "Manuf",
+    "Enrgy",
+    "HiTec",
+    "Telcm",
+    "Shops",
+    "Hlth",
+    "Utils",
+    "Other"
+  ],
+  "analysis": "discovery and walk-forward only",
+  "seed": 20261224,
+  "rng": "SeedSequence.spawn(2), blocks in order [7, 21]",
+  "draws": 9999,
+  "hac_lag": 6,
+  "blocks": [
+    7,
+    21
+  ],
+  "cost_bps": 10,
+  "frozen_winner": "L252_S00_K5",
+  "winner_hac_t": 2.1419065493046636,
+  "discovery_end": "2015-12-31",
+  "numpy": "2.3.5",
+  "reserved_period_analyzed": false,
+  "walk_forward_entry": "Both paths enter from cash on first 2005 close; thereafter continuous",
+  "cost_sensitivity": "Annual rule choices fixed at 10 bps"
+}
