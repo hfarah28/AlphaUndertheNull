@@ -4,7 +4,7 @@ An empirical study of false discoveries and statistical power in quantitative st
 
 ## Research question
 
-How do dependence, heavy tails and serial correlation affect the calibration and power of multiple-testing corrections? This is an ongoing simulation study inspired by research on backtest overfitting, not a claim of original academic discovery or a live trading strategy.
+How do dependence, heavy tails and serial correlation affect the calibration and power of multiple-testing corrections? This completed simulation and empirical study is inspired by research on backtest overfitting, not a claim of original academic discovery or a live trading strategy. Read the [final research report](RESEARCH.md).
 
 ## Reproduce the experiments
 
@@ -24,7 +24,7 @@ python studentized_bootstrap.py --output bootstrap_smoke
 python -m unittest -v
 ```
 
-All 56 regression tests passed locally. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
+All 76 regression tests passed locally on December 27, 2026. Random seeds are fixed in each experiment. The stored [estimated_results.csv](estimated_results.csv) contains the full 27-row estimation experiment; small numerical differences across platforms are possible.
 
 ## Experiments
 
@@ -245,13 +245,37 @@ python -m unittest -v test_industry_momentum test_industry_discovery
 
 The reserved-period evaluation remains separate. No investment or factor-adjusted alpha claim is made.
 
-## Limitations and next milestones
+### 12. Reserved historical evaluation (2016–2025)
+
+The frozen rule L252_S00_K5 alone is evaluated on 2,514 trading sessions from 2016 through 2025. The source archive matches the October 2026 CRSP discovery vintage exactly; the code checks the committed discovery record and reproduces its HAC statistic on the pre-2016 prefix. Both paths run continuously from 1990 and are sliced at 2016 without liquidation or reset. No other rule is evaluated on the reserved sample.
+
+The one-sided HAC test uses six Bartlett lags and a normal reference. The one-sided 95% basic lower bound is the observed active mean minus the 95th-percentile mean of centered, jointly resampled strategy/benchmark daily differences. Use 9,999 joint circular draws per block length, fixed seed sequence [20261224, 2016] and independently spawned streams for 7 (primary) and 21 (sensitivity) days. The implementation and tests were committed before parsing the reserved returns.
+
+| Cost (bps per unit L1 turnover) | Annualized active mean (%) | Relative wealth | HAC p | Lower 95% bound, 7 days (%) | Lower 95% bound, 21 days (%) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | .9987 | 1.0883 | .2989 | -2.0892 | -2.1257 |
+| 5 | .8475 | 1.0721 | .3273 | -2.2456 | -2.2754 |
+| 10 (primary) | .6964 | 1.0560 | .3566 | -2.3983 | -2.4282 |
+| 25 | .2429 | 1.0093 | .4491 | -2.8569 | -2.8887 |
+
+Primary annual tracking error is 5.8741%, information ratio .1186, HAC t-statistic .3675 and annual L1 turnover 3.3734. The reserved-period active mean is positive but smaller than in discovery; this descriptive change is not a formal structural-break test. **Neither the discovery significance criterion nor the reserved lower-bound criterion was met.** We therefore do not claim persistent positive expected active return or factor-adjusted alpha.
+
+See [all held-out metrics](industry_holdout_summary.csv), [annual results](industry_holdout_annual.csv), and [run provenance and decision flags](industry_holdout_metadata.json). Run:
+
+```sh
+python industry_holdout.py 10_Industry_Portfolios_daily_CSV.zip --output holdout
+python -m unittest -v
+```
+
+All 76 regression tests passed locally. The research project is complete as specified, and the [final research report](RESEARCH.md) describes the methods, results, limitations and reproducibility steps. The historical reserved period is not a forward live test and prior exposure cannot be ruled out.
+
+## Limitations and possible future research
 
 - Simulation experiments use equicorrelated or clustered dependence. The initial empirical study uses historical industry research portfolio returns, not realized live strategy P&L. The heavy-tail experiment uses known unit variance for Z methods and estimated sample variance for Studentized methods.
 - Investigate heterogeneous correlations, misspecification and joint heavy-tail/serial-dependence settings. Heavy-tail calibration currently assumes access to the true return generator.
-- The full paired re-studentization simulation is complete; proceed to a prespecified chronological industry-momentum study, with continued lag/block-length and estimated-dependence sensitivity analysis. Current serial-dependence experiment fixes cross-strategy correlation at .5 and uses Gaussian innovations.
+- The full paired re-studentization simulation and prespecified industry-momentum study are complete. Further work could investigate lag/block-length and estimated-dependence sensitivity. Current serial-dependence experiment fixes cross-strategy correlation at .5 and uses Gaussian innovations.
 - Extend DSR to dependent observations and alternative effective-trial estimators; investigate CSCV under serial dependence and heterogeneous regime shifts. Fixed-path CSCV does not replace walk-forward model fitting or an untouched chronological holdout.
-- Conduct chronological holdout experiments on public financial data; record data provenance, sample sizes, uncertainty and transaction costs where applicable.
+- Prospectively collect unseen data or evaluate a genuinely distinct universe under a new protocol; the historical reserved evaluation is complete and should not be reused for tuning.
 
 ## References
 
