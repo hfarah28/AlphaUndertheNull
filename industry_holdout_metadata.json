@@ -1,0 +1,46 @@
+{
+  "source": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/10_Industry_Portfolios_daily_CSV.zip",
+  "archive_sha256": "2726b844b8097e5622b53c6701987509f729e4ce6d74230bb0c4f62e74c00231",
+  "member": "10_Industry_Portfolios_Daily.csv",
+  "source_header": "This file was created using the 202610 CRSP database.",
+  "first_loaded": "1988-01-04",
+  "last_loaded": "2025-12-31",
+  "loaded_sessions": 9572,
+  "columns": [
+    "NoDur",
+    "Durbl",
+    "Manuf",
+    "Enrgy",
+    "HiTec",
+    "Telcm",
+    "Shops",
+    "Hlth",
+    "Utils",
+    "Other"
+  ],
+  "analysis": "reserved historical evaluation of frozen rule only",
+  "rule": "L252_S00_K5",
+  "start": "2016-01-01",
+  "end": "2025-12-31",
+  "discovery_record_sha256": "c101d9e1827393b4385bda1f8f40f1a3667f846db644cf71c36813f4c2fc0625",
+  "discovery_summary_sha256": "7a6bba4e3bca70700a7abf0ebab26adb71bd127b73d92634ac632215986485ed",
+  "seed_sequence": [
+    20261224,
+    2016
+  ],
+  "draws": 9999,
+  "blocks": [
+    7,
+    21
+  ],
+  "hac_lag": 6,
+  "bootstrap": "centered paired circular basic lower bound, ceil((B+1)*.95)",
+  "continuous_positions": true,
+  "primary_cost_bps": 10,
+  "discovery_adjusted_p": 0.1103,
+  "discovery_criterion_pass": false,
+  "holdout_hac_test_pass": false,
+  "holdout_lower_bound_pass": false,
+  "combined_criterion_pass": false,
+  "numpy": "2.3.5"
+}
